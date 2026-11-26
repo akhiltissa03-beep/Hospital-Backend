@@ -1,0 +1,43 @@
+# Render Blueprint: the API and its PostgreSQL database, both on Render's free plan.
+# Render dashboard > New > Blueprint > pick this repository (the backend folder must be the repository root,
+# or set "rootDir: lifeline-backend" on the web service if it lives inside a larger repository).
+#
+# After the first deploy, open the service > Environment and fill in the values marked "sync: false":
+#   ADMIN_EMAIL / ADMIN_PASSWORD  the first super admin (16+ characters). Remove ADMIN_PASSWORD after the first start.
+#   CORS_ORIGINS                  the address of the web dashboard, e.g. https://lifeline-dashboard.onrender.com
+databases:
+  - name: lifeline-db
+    plan: free
+    databaseName: lifeline
+    user: lifeline
+
+services:
+  - type: web
+    name: lifeline-backend
+    runtime: node
+    plan: free
+    healthCheckPath: /api/health
+    # devDependencies (TypeScript, Nest CLI) are needed to build, so they are installed explicitly.
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: npm start
+    envVars:
+      - key: NODE_VERSION
+        value: "24"
+      - key: NODE_ENV
+        value: production
+      - key: DATABASE_URL # the database's INTERNAL url: private to Render, no SSL settings needed
+        fromDatabase:
+          name: lifeline-db
+          property: connectionString
+      - key: JWT_SECRET
+        generateValue: true
+      - key: PATIENT_DATA_KEY # 32 random bytes, base64. BACK IT UP: without it patient details cannot be read again.
+        generateValue: true
+      - key: TRUST_PROXY # Render puts one proxy in front of the service (needed for rate limits to see the real IP)
+        value: "1"
+      - key: ADMIN_EMAIL
+        sync: false
+      - key: ADMIN_PASSWORD
+        sync: false
+      - key: CORS_ORIGINS
+        sync: false
